@@ -10,7 +10,9 @@
 # result is committed on the branch openwrt-<series> (openwrt-25.12 for
 # v25.12.7), one commit per import; nothing of ours goes on that branch.
 # OpenWrt's Makefile, configurations and ucode scripts are kept under
-# openwrt/ for reference and for our build.
+# openwrt/ for reference and for our build, and with them the ucode modules
+# those scripts import, which OpenWrt keeps in its wifi-scripts package
+# (openwrt/wifi-scripts/).
 #
 # Our work is on odin-dev; after an import, merge the import branch into it.
 #
@@ -23,6 +25,7 @@ series=$(echo "$tag" | sed -n 's/^v\([0-9]*\.[0-9]*\)\..*/\1/p')
 [ -n "$series" ] || { echo "cannot tell the series from $tag" >&2; exit 1; }
 branch=openwrt-$series
 pkg=package/network/services/hostapd
+scripts=package/network/config/wifi-scripts
 
 repo=$(git rev-parse --show-toplevel)
 cd "$repo"
@@ -34,7 +37,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" --filter=blob:none --sparse \
 	https://github.com/openwrt/openwrt.git "$tmp/openwrt"
-git -C "$tmp/openwrt" sparse-checkout set "$pkg" LICENSES > /dev/null
+git -C "$tmp/openwrt" sparse-checkout set "$pkg" "$scripts" LICENSES > /dev/null
 owrt=$(git -C "$tmp/openwrt" rev-parse HEAD)
 src=$tmp/openwrt/$pkg
 
@@ -59,6 +62,8 @@ find "$tmp/tree" \( -name '*.orig' -o -name '*.rej' \) -delete
 
 mkdir "$tmp/tree/openwrt"
 cp -a "$src/Makefile" "$src/Config.in" "$src/README.md" "$src/files" "$tmp/tree/openwrt/"
+mkdir "$tmp/tree/openwrt/wifi-scripts"
+cp -a "$tmp/openwrt/$scripts/files/usr/share/hostap/." "$tmp/tree/openwrt/wifi-scripts/"
 cp "$tmp/openwrt/LICENSES/GPL-2.0" "$tmp/tree/openwrt/COPYING.GPL-2.0"
 
 if git show-ref --verify --quiet "refs/heads/$branch"; then
